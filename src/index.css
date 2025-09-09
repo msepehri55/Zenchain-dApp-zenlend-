@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --grad: linear-gradient(90deg, #e4f556 0%, #0be370 100%);
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+.glow {
+  box-shadow: 0 0 0 1px #1f232b, 0 10px 30px rgba(11, 227, 112, 0.12) inset;
+}
+
+.btn-primary {
+  background-image: var(--grad);
+  color: #0b0d10;
+  font-weight: 700;
+}
+.btn-primary:hover { filter: brightness(0.95); }
+
+.card {
+  background: #12151a;
+  border: 1px solid #1f232b;
+  border-radius: 14px;
+}
+
+.input {
+  background: #0e1116;
+  border: 1px solid #232833;
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: #dbe5e8;
+  width: 100%;
+}
+.input:focus { outline: none; border-color: #2d3442; }
