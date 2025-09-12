@@ -19,7 +19,6 @@ export default function Nav() {
       {tab('/', 'Dashboard')}
       {tab('/borrow', 'Borrow')}
       {tab('/supply', 'Supply')}
-      {tab('/liquidate', 'Liquidate')}
       <a href="https://faucet.zenchain.io/" target="_blank" className="px-4 py-2 rounded-lg border border-zenBorder text-zenMuted hover:text-zenText">
         Faucet
       </a>

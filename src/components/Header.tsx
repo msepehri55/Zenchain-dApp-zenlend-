@@ -9,7 +9,10 @@ export default function Header() {
             <span className="text-xs px-2 py-1 rounded bg-zenPanel border border-zenBorder text-zenMuted">ZenChain Testnet</span>
           </div>
         </div>
-        <w3m-button balance="show" size="md"></w3m-button>
+        <div className="flex items-center gap-2">
+          <w3m-network-button></w3m-network-button>
+          <w3m-button balance="show" size="md"></w3m-button>
+        </div>
       </div>
     </header>
   )

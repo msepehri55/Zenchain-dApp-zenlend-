@@ -8,14 +8,16 @@ import App from './App'
 import './index.css'
 import { ZENCHAIN_TESTNET, WALLETCONNECT_PROJECT_ID } from './config'
 
+const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://zentrace.io'
 const metadata = {
   name: 'ZenLend',
   description: 'Lend and borrow on ZenChain Testnet',
-  url: 'https://zentrace.io',
+  url: siteUrl,
   icons: ['/zenlend.logo.png']
 }
 
-const chains = [ZENCHAIN_TESTNET]
+// IMPORTANT: tuple, not a plain array
+const chains = [ZENCHAIN_TESTNET] as const
 
 const wagmiConfig = defaultWagmiConfig({
   chains,
@@ -26,7 +28,6 @@ const wagmiConfig = defaultWagmiConfig({
 createWeb3Modal({
   wagmiConfig,
   projectId: WALLETCONNECT_PROJECT_ID,
-  chains,
   themeMode: 'dark',
   themeVariables: {
     '--w3m-accent': '#0be370',
