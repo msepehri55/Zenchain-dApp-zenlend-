@@ -9,67 +9,78 @@ export default function Dashboard() {
   const chainId = useChainId()
   const enabled = !!address && chainId === ZENCHAIN_TESTNET.id
 
-  // Build read list only when we have an address and correct chain
   const contracts: any[] = []
   if (enabled && address) {
-    // Market A (ZUSDC pool, WZTC collateral)
     contracts.push(
+      // Market A
       { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'shares', args: [address] },
       { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'exchangeRate' },
       { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'borrowBalanceOf', args: [address] },
       { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'collateralBalance', args: [address] },
-      { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'healthFactorOf', args: [address] }
-    )
+      { abi: MARKET_ABI, address: ADDRS.MARKET_A, functionName: 'healthFactorOf', args: [address] },
 
-    // Market B (WZTC pool, ZUSDC collateral)
-    contracts.push(
+      // Market B
       { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'shares', args: [address] },
       { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'exchangeRate' },
       { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'borrowBalanceOf', args: [address] },
       { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'collateralBalance', args: [address] },
-      { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'healthFactorOf', args: [address] }
-    )
+      { abi: MARKET_ABI, address: ADDRS.MARKET_B, functionName: 'healthFactorOf', args: [address] },
 
-    // Prices
-    contracts.push(
+      // Prices
       { abi: ORACLE_ABI, address: ADDRS.ORACLE, functionName: 'getPriceE8', args: [ADDRS.ZUSDC] },
-      { abi: ORACLE_ABI, address: ADDRS.ORACLE, functionName: 'getPriceE8', args: [ADDRS.WZTC] } // fixed: ADDRS, not ADDRRS
-    )
+      { abi: ORACLE_ABI, address: ADDRS.ORACLE, functionName: 'getPriceE8', args: [ADDRS.WZTC] },
 
-    // Wallet balances
-    contracts.push(
+      // Wallet
       { abi: ERC20_ABI, address: ADDRS.ZUSDC, functionName: 'balanceOf', args: [address] },
       { abi: WZTC_ABI, address: ADDRS.WZTC, functionName: 'balanceOf', args: [address] }
     )
   }
 
-  const { data } = useReadContracts({
+  const read = useReadContracts({
     allowFailure: true,
     query: { enabled },
     contracts
-  })
+  } as any)
 
-  // Safely flatten results with defaults
-  const results = (data ?? []).map((x: any) => (x?.result ?? 0n)) as bigint[]
-  const [
-    aShares = 0n, aRate = 0n, aDebt = 0n, aColl = 0n, aHF = 0n,
-    bShares = 0n, bRate = 0n, bDebt = 0n, bColl = 0n, bHF = 0n,
-    priceZUSDC = 0n, priceWZTC = 0n,
-    balZUSDC = 0n, balWZTC = 0n
-  ] = results as any
+  const arr = ((read.data as any[]) ?? []).map((x: any) => (typeof x?.result === 'bigint' ? x.result : 0n)) as bigint[]
 
-  const supplyA = fromUnits((aShares * aRate) / 10n ** 18n, DECIMALS.ZUSDC)
-  const supplyB = fromUnits((bShares * bRate) / 10n ** 18n, DECIMALS.WZTC)
+  const aShares = arr[0] ?? 0n
+  const aRate   = arr[1] ?? 0n
+  const aDebt   = arr[2] ?? 0n
+  const aColl   = arr[3] ?? 0n
+  const aHF     = arr[4] ?? 0n
+
+  const bShares = arr[5] ?? 0n
+  const bRate   = arr[6] ?? 0n
+  const bDebt   = arr[7] ?? 0n
+  const bColl   = arr[8] ?? 0n
+  const bHF     = arr[9] ?? 0n
+
+  const priceZUSDC = arr[10] ?? 0n
+  const priceWZTC  = arr[11] ?? 0n
+
+  const balZUSDC = arr[12] ?? 0n
+  const balWZTC  = arr[13] ?? 0n
+
+  const ONE = 10n ** 18n
+  const supplyABi = (aShares * aRate) / (ONE || 1n)
+  const supplyBBi = (bShares * bRate) / (ONE || 1n)
+
+  const supplyA = fromUnits(supplyABi, DECIMALS.ZUSDC)
+  const supplyB = fromUnits(supplyBBi, DECIMALS.WZTC)
   const borrowA = fromUnits(aDebt, DECIMALS.ZUSDC)
   const borrowB = fromUnits(bDebt, DECIMALS.WZTC)
-  const collA = fromUnits(aColl, DECIMALS.WZTC)
-  const collB = fromUnits(bColl, DECIMALS.ZUSDC)
+  const collA   = fromUnits(aColl, DECIMALS.WZTC)
+  const collB   = fromUnits(bColl, DECIMALS.ZUSDC)
 
   const netUsd =
-    toUsdFromE8((aShares * aRate) / 10n ** 18n, priceZUSDC, DECIMALS.ZUSDC) +
-    toUsdFromE8((bShares * bRate) / 10n ** 18n, priceWZTC, DECIMALS.WZTC) -
+    toUsdFromE8(supplyABi, priceZUSDC, DECIMALS.ZUSDC) +
+    toUsdFromE8(supplyBBi, priceWZTC, DECIMALS.WZTC) -
     toUsdFromE8(aDebt, priceZUSDC, DECIMALS.ZUSDC) -
     toUsdFromE8(bDebt, priceWZTC, DECIMALS.WZTC)
+
+  const priceZUSDCnum = Number(priceZUSDC) / 1e8
+  const priceZTCnum = Number(priceWZTC) / 1e8
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
@@ -87,7 +98,7 @@ export default function Dashboard() {
             <StatBox label="Net worth" value={fmtUsd(netUsd)} />
             <StatBox label="Wallet ZUSDC" value={`${fmt(fromUnits(balZUSDC, DECIMALS.ZUSDC))} ZUSDC`} />
             <StatBox label="Wallet WZTC" value={`${fmt(fromUnits(balWZTC, DECIMALS.WZTC))} WZTC`} />
-            <StatBox label="Prices" value={`1 ZUSDC ≈ $${(Number(priceZUSDC) / 1e8).toFixed(4)} | 1 ZTC ≈ $${(Number(priceWZTC) / 1e8).toFixed(5)}`} />
+            <StatBox label="Prices" value={`1 ZUSDC ≈ $${priceZUSDCnum.toFixed(4)} | 1 ZTC ≈ $${priceZTCnum.toFixed(5)}`} />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

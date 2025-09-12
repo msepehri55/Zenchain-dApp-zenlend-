@@ -3,8 +3,8 @@ import {
   useAccount,
   useChainId,
   usePublicClient,
-  useReadContracts,
-  useWriteContract
+  useWriteContract,
+  useReadContracts
 } from 'wagmi'
 import { Address, maxUint256 } from 'viem'
 import { MARKET_ABI, ERC20_ABI, WZTC_ABI, ORACLE_ABI } from '../abis'
@@ -19,6 +19,8 @@ import {
   toUsdFromE8,
   toPct
 } from '../utils'
+import HealthGauge from './HealthGauge'
+import RateModelChart from './RateModelChart'
 
 type Side = 'A' | 'B'
 
@@ -44,7 +46,7 @@ export default function MarketCard({ side }: { side: Side }) {
   const [amountRepay, setAmountRepay] = useState('')
   const [pending, setPending] = useState(false)
 
-  // Reads
+  // Build read contracts (plain arrays to avoid TS deep inference)
   const baseContracts = [
     { abi: MARKET_ABI, address: market, functionName: 'cash' as const },
     { abi: MARKET_ABI, address: market, functionName: 'totalBorrows' as const },
@@ -78,20 +80,23 @@ export default function MarketCard({ side }: { side: Side }) {
     { abi: ORACLE_ABI, address: ADDRS.ORACLE, functionName: 'getPriceE8' as const, args: [collToken] }
   ]
 
-  const { data } = useReadContracts({
+  // IMPORTANT: cast the entire call to any to avoid TS deep generic instantiation
+  const read = useReadContracts({
     allowFailure: true,
     query: { enabled },
-    contracts: [...baseContracts, ...userContracts, ...priceContracts] as any
-  })
+    contracts: [...baseContracts, ...userContracts, ...priceContracts]
+  } as any)
 
-  const r = (data ?? []).map((x: any) => (x?.result ?? 0n)) as bigint[]
+  // Flatten results safely
+  const r = ((read.data as any[]) ?? []).map((x: any) => (x?.result ?? 0n)) as bigint[]
+
   const [
     cash = 0n, totalBorrows = 0n, totalReserves = 0n, exchangeRate = 0n, RES = 0n, BASE = 0n, SLOPE1 = 0n, SLOPE2 = 0n, KINK = 10n ** 18n, LTV = 0n, LT = 0n,
     balDebt = 0n, balColl = 0n, alwDebt = 0n, alwColl = 0n, myShares = 0n, myBorrow = 0n, myColl = 0n, myHF = 0n,
     priceDebtE8 = 0n, priceCollE8 = 0n
   ] = r
 
-  const supplyBal = fromUnits((myShares * exchangeRate) / 10n ** 18n, debtDecimals)
+  const supplyBal = fromUnits((myShares * exchangeRate) / (10n ** 18n || 1n), debtDecimals)
   const borrowBal = fromUnits(myBorrow, debtDecimals)
   const collBal = fromUnits(myColl, collDecimals)
 
@@ -293,7 +298,7 @@ export default function MarketCard({ side }: { side: Side }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="card p-4">
           <div className="text-zenText font-semibold mb-3">Collateral</div>
           <div className="grid grid-cols-2 gap-3 mb-4">
@@ -333,6 +338,11 @@ export default function MarketCard({ side }: { side: Side }) {
             <button className="px-4 rounded-xl border border-zenBorder text-zenText hover:bg-zenPanel" onClick={doRepay} disabled={pending || !enabled}>Repay</button>
           </div>
         </div>
+
+        <div className="card p-4 flex flex-col">
+          <div className="text-zenText font-semibold mb-3">Health</div>
+          <HealthGauge hf1e18={myHF} />
+        </div>
       </div>
 
       <div className="card p-4">
@@ -348,6 +358,11 @@ export default function MarketCard({ side }: { side: Side }) {
           <button className="px-4 rounded-xl border border-zenBorder text-zenText hover:bg-zenPanel" onClick={doWithdraw} disabled={pending || !enabled}>Withdraw</button>
         </div>
         {pending && <div className="text-sm text-zenMuted mt-2">Processing transaction...</div>}
+      </div>
+
+      <div className="card p-4">
+        <div className="text-zenText font-semibold mb-2">Rate model</div>
+        <RateModelChart BASE={BASE} SLOPE1={SLOPE1} SLOPE2={SLOPE2} KINK={KINK} RES={RES} />
       </div>
     </div>
   )
